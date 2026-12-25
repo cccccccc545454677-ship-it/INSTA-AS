@@ -1,10 +1,15 @@
 import { z } from "zod";
 import { User } from "../../helpers/User";
-import superjson from "superjson";
+import {
+  callAccountAuth,
+  mapAccountAuthUser,
+} from "../../helpers/supabaseAccountAuth";
 
 export const schema = z.object({
-  email: z.string().email("Email is required"),
-  password: z.string().min(1, "Password is required"),
+  username: z
+    .string()
+    .regex(/^[0-9]{4,20}$/, "نام کاربری باید ۴ تا ۲۰ رقم باشد"),
+  password: z.string().min(1, "رمز عبور را وارد کن"),
 });
 
 export type OutputType = {
@@ -13,26 +18,24 @@ export type OutputType = {
 
 export const postLogin = async (
   body: z.infer<typeof schema>,
-  init?: RequestInit
+  _init?: RequestInit
 ): Promise<OutputType> => {
   const validatedInput = schema.parse(body);
-  const result = await fetch(`/_api/auth/login_with_password`, {
-    method: "POST",
-    body: superjson.stringify(validatedInput),
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-    credentials: "include", // Important for cookies to be sent and received
+  const result = await callAccountAuth({
+    action: "login",
+    username: validatedInput.username,
+    password: validatedInput.password,
   });
 
-  if (!result.ok) {
-    const errorData = superjson.parse<{ message: string }>(await result.text());
-    throw new Error(errorData.message || "Login failed");
+  if (!result.token || !result.user) {
+    throw new Error(result.error || "ورود انجام نشد. دوباره تلاش کن.");
   }
 
-  return superjson.parse<OutputType>(await result.text());
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem("insta_as_session_token", result.token);
+  }
+
+  return {
+    user: mapAccountAuthUser(result.user, validatedInput.username),
+  };
 };
-
-
