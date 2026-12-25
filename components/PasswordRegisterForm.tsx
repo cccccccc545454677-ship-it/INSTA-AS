@@ -41,46 +41,23 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
 
   const form = useForm({
     schema,
-    defaultValues: defaultValues || {
-      email: "",
-      password: "",
-      displayName: "",
-    },
+    defaultValues: defaultValues || { username: "", password: "" },
   });
 
-  const handleSubmit = async (data: z.infer<typeof schema>) => {
+  const handleSubmit = async (data: RegisterFormData) => {
     setError(null);
     setIsLoading(true);
-
     try {
       const result = await postRegister(data);
-      console.log("Registration successful for:", data.email);
       onLogin(result.user);
       navigate("/");
     } catch (err) {
       console.error("Registration error:", err);
-
-      if (err instanceof Error) {
-        const errorMessage = err.message;
-
-        if (errorMessage.includes("Email already in use")) {
-          setError(
-            tx("این ایمیل قبلاً ثبت شده است. لطفاً وارد حساب شو.", "This email is already registered. Please try logging in instead.")
-          );
-        } else if (errorMessage.toLowerCase().includes("display name")) {
-          setError(tx("لطفاً یک نام نمایشی معتبر وارد کن.", "Please provide a valid display name that isn't empty."));
-        } else if (
-          errorMessage.includes("display") ||
-          errorMessage.includes("name")
-        ) {
-          setError(tx("نام نمایشی را بررسی کن: ", "Please check your display name: ") + errorMessage);
-        } else {
-          setError(errorMessage || tx("ثبت‌نام ناموفق بود. دوباره تلاش کن.", "Registration failed. Please try again."));
-        }
-      } else {
-        console.log("Unknown error type:", err);
-        setError(tx("ثبت‌نام ناموفق بود. دوباره تلاش کن.", "Registration failed. Please try again."));
-      }
+      setError(
+        err instanceof Error
+          ? err.message
+          : tx("ثبت‌نام ناموفق بود. دوباره تلاش کن.", "Registration failed. Please try again.")
+      );
     } finally {
       setIsLoading(false);
     }
@@ -90,45 +67,31 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
     <Form {...form}>
       {error && <div className={styles.errorMessage}>{error}</div>}
       <form
-        onSubmit={form.handleSubmit((data) =>
-          handleSubmit(data as z.infer<typeof schema>)
-        )}
+        onSubmit={form.handleSubmit((data) => handleSubmit(data as RegisterFormData))}
         className={`${styles.form} ${className || ""}`}
       >
-        <FormItem name="email">
-          <FormLabel>{tx("ایمیل", "Email")}</FormLabel>
+        <FormItem name="username">
+          <FormLabel>{tx("انتخاب نام کاربری عددی", "Choose a numeric username")}</FormLabel>
           <FormControl>
             <Input
-              placeholder="your@email.com"
-              value={form.values.email || ""}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={20}
+              autoComplete="username"
+              placeholder="مثلاً 123456"
+              disabled={isLoading}
+              value={form.values.username || ""}
               onChange={(e) =>
                 form.setValues((prev: any) => ({
                   ...prev,
-                  email: e.target.value,
-                }))
-              }
-            />
-          </FormControl>
-          <FormMessage />
-        </FormItem>
-
-        <FormItem name="displayName">
-          <FormLabel>{tx("نام نمایشی", "Display Name")}</FormLabel>
-          <FormControl>
-            <Input
-              id="register-display-name"
-              placeholder={tx("نام شما", "Your Name")}
-              value={form.values.displayName || ""}
-              onChange={(e) =>
-                form.setValues((prev: any) => ({
-                  ...prev,
-                  displayName: e.target.value,
+                  username: e.target.value.replace(/[^0-9]/g, "").slice(0, 20),
                 }))
               }
             />
           </FormControl>
           <FormDescription>
-            {tx("استفاده از فاصله، شکلک و نویسه‌های ویژه مجاز است.", "Spaces, emojis, and special characters are all allowed")}
+            {tx("نام کاربری باید فقط شامل ۴ تا ۲۰ رقم باشد.", "Username must contain 4 to 20 digits only.")}
           </FormDescription>
           <FormMessage />
         </FormItem>
@@ -139,32 +102,27 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
             <Input
               type="password"
               placeholder="••••••••"
+              autoComplete="new-password"
+              disabled={isLoading}
               value={form.values.password || ""}
               onChange={(e) =>
-                form.setValues((prev: any) => ({
-                  ...prev,
-                  password: e.target.value,
-                }))
+                form.setValues((prev: any) => ({ ...prev, password: e.target.value }))
               }
             />
           </FormControl>
           <FormDescription>
-            {tx("حداقل ۸ نویسه، شامل حرف بزرگ، حرف کوچک و عدد", "At least 8 characters with uppercase, lowercase, and number")}
+            {tx("رمز عبور باید حداقل ۸ نویسه باشد.", "Password must be at least 8 characters.")}
           </FormDescription>
           <FormMessage />
         </FormItem>
 
-        <Button
-          type="submit"
-          disabled={isLoading}
-          className={styles.submitButton}
-        >
+        <Button type="submit" disabled={isLoading} className={styles.submitButton}>
           {isLoading ? (
             <>
-              <Spinner size="sm" /> {tx("در حال ساخت حساب...", "Creating Account...")}
+              <Spinner size="sm" /> {tx("در حال ساخت حساب...", "Creating account...")}
             </>
           ) : (
-            tx("ساخت حساب", "Create Account")
+            tx("ساخت حساب", "Create account")
           )}
         </Button>
       </form>
